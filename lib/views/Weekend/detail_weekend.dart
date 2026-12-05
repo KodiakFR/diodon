@@ -137,13 +137,20 @@ class WeekendDetail extends StatelessWidget {
                         Icons.delete,
                         color: Colors.red,
                       )),
-                      IconButton(
+                  IconButton(
                       onPressed: () async {
                         await context
                             .read<HomeBloc>()
                             .saveFile(context, weekend, dives[index]);
                       },
-                      icon: const Icon(Icons.file_open_outlined))
+                      icon: const Icon(Icons.file_open_outlined)),
+                  IconButton(
+                      onPressed: () async {
+                        await context
+                            .read<HomeBloc>()
+                            .copyDive(context, weekend, dives[index]);
+                      },
+                      icon: const Icon(Icons.copy)),
                 ],
               ),
               const SizedBox(

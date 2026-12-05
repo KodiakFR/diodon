@@ -151,6 +151,79 @@ class HomeBloc extends Cubit<Home> {
       backgroundColor: Colors.red,
     ));
   }
+
+  copyDive(BuildContext context, Weekend weekend, Dive dive) async {
+    // 1. Calculer le numéro de plongée (gérer les trous dans la numérotation)
+    final existingDives = await isarService.getAllDiveByWeekend(weekend);
+    final existingNumbers = existingDives.map((d) {
+      final parts = d.title.split(' ');
+      return int.tryParse(parts.last) ?? 0;
+    }).toList();
+    final newNumber = existingNumbers.isEmpty
+        ? 1
+        : existingNumbers.reduce((a, b) => a > b ? a : b) + 1;
+
+    // 2. Copier tous les DiveGroup avec leurs participants
+    List<DiveGroup> newDiveGroups = [];
+    for (var diveGroup in dive.divreGroups) {
+      DiveGroup newDiveGroup = DiveGroup()
+        ..title = diveGroup.title
+        ..dpDeep = diveGroup.dpDeep
+        ..dpTime = diveGroup.dpTime
+        ..realDeep = diveGroup.realDeep
+        ..realTime = diveGroup.realTime
+        ..standAlone = diveGroup.standAlone
+        ..supervised = diveGroup.supervised
+        ..divingStop = diveGroup.divingStop
+        ..diveIsValided = diveGroup.diveIsValided;
+
+      // Copier la référence vers les participants (pas besoin de dupliquer les participants eux-mêmes)
+      newDiveGroup.participants.addAll(diveGroup.participants);
+
+      newDiveGroups.add(newDiveGroup);
+    }
+
+    // 3. Créer la nouvelle Dive
+    Dive newDive = Dive()
+      ..title = "Plongée N° $newNumber"
+      ..boat = dive.boat
+      ..dateDepart = dive.dateDepart
+      ..dp = dive.dp
+      ..divingSite = dive.divingSite
+      ..nbDiver = dive.nbDiver
+      ..nbPeople = dive.nbPeople
+      ..captain = dive.captain
+      ..instructionDp = dive.instructionDp
+      ..weekend.value = weekend
+      ..divreGroups.addAll(newDiveGroups);
+
+    // 4. Sauvegarder la Dive
+    final saveDiveResult = await isarService.saveDive(weekend, newDive);
+    if (!saveDiveResult) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+          "Impossible de copier la plongée : un titre identique existe déjà",
+          textAlign: TextAlign.center,
+        ),
+        backgroundColor: Colors.red,
+      ));
+      return;
+    }
+
+    // 5. Sauvegarder chaque DiveGroup avec le lien vers la nouvelle Dive
+    for (var newDiveGroup in newDiveGroups) {
+      newDiveGroup.dive.value = newDive;
+      await isarService.saveDiveGroup(newDive, newDiveGroup);
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text(
+        "La plongée a été copiée",
+        textAlign: TextAlign.center,
+      ),
+      backgroundColor: Colors.green,
+    ));
+  }
 }
 
 class Home {
